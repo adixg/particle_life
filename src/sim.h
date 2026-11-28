@@ -34,20 +34,15 @@ constexpr float WALL_MARGIN = 5.0f;
 constexpr float WALL_RESTITUTION = 0.82f;
 constexpr float SOCIAL_FORCE_SCALE = 24.0f;
 constexpr float MAX_SOCIAL_ACCEL = 54.0f;
-constexpr float SEPARATION_ACCEL = 135.0f;
+constexpr float SEPARATION_ACCEL = 202.5f; // push when overlapping (closer than COLLISION_RADIUS)
+// A weaker push from COLLISION_RADIUS out to SHOULDER_RANGE, so particles keep a
+// little space and do not lock into rigid hexagonal packings.
+constexpr float SHOULDER_RANGE = COLLISION_RADIUS * 2.2f;
+constexpr float SHOULDER_ACCEL = 33.0f;
 constexpr float COLLISION_RESTITUTION = 0.72f;
 constexpr float MAX_COLLISION_DELTA_V = 10.0f;
 constexpr float MAX_SPEED = 95.0f;
 constexpr float DAMPING = 0.60f;
-
-// Crowd pressure stops colonies packing into motionless discs: above
-// CROWD_COMFORT_NEIGHBORS within CROWD_RADIUS, particles are pushed away from
-// the local crowd centre and their social attraction is weakened.
-constexpr float CROWD_RADIUS = 43.0f;
-constexpr int CROWD_COMFORT_NEIGHBORS = 13;
-constexpr float CROWD_FULL_PRESSURE_AT = 35.0f;
-constexpr float CROWD_PRESSURE_ACCEL = 82.0f;
-constexpr float CROWD_COHESION_REDUCTION = 0.68f;
 
 // Attraction between neutral partners (A/C and B/D). Strong values let them
 // form mixed colonies that guard each other and freeze into standoffs; weak

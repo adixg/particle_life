@@ -180,9 +180,9 @@ static void MoveParticles(World& w, float dt, bool combatEnabled) {
     for (int i = 0; i < n; ++i) {
         const Particle& self = current[i];
         Vector2 socialForce = {0, 0}, separationAccel = {0, 0}, collisionDeltaV = {0, 0};
-        Vector2 crowdOffset = {0, 0}, preyDirection = {0, 0}, predatorDirection = {0, 0};
-        float crowdWeight = 0.0f, preyWeight = 0.0f, predatorWeight = 0.0f;
-        int socialNeighbors = 0, crowdNeighbors = 0;
+        Vector2 preyDirection = {0, 0}, predatorDirection = {0, 0};
+        float preyWeight = 0.0f, predatorWeight = 0.0f;
+        int socialNeighbors = 0;
         float closestPreyDistSq = ATTACK_RANGE * ATTACK_RANGE;
 
         for (int j = 0; j < n; ++j) {
@@ -215,13 +215,6 @@ static void MoveParticles(World& w, float dt, bool combatEnabled) {
                 predatorWeight += weight;
             }
 
-            if (dist < CROWD_RADIUS) {
-                ++crowdNeighbors;
-                float weight = 1.0f - dist / CROWD_RADIUS;
-                crowdOffset += n * weight;
-                crowdWeight += weight;
-            }
-
             // Hard collision: push apart, plus an equal-mass bounce if approaching.
             if (dist < COLLISION_RADIUS) {
                 float overlap = (COLLISION_RADIUS - dist) / COLLISION_RADIUS;
@@ -236,11 +229,10 @@ static void MoveParticles(World& w, float dt, bool combatEnabled) {
             if (dist < INTERACTION_RADIUS) {
                 float t = (dist - COLLISION_RADIUS) / (INTERACTION_RADIUS - COLLISION_RADIUS);
                 float strength = SOCIAL_ATTRACTION[self.species][other.species] * 4.0f * t * (1.0f - t);
-                // A small repulsive shoulder just outside collision distance
-                // stops particles locking into rigid hexagonal packings.
-                if (dist < COLLISION_RADIUS * 2.2f) {
-                    float proximity = 1.0f - (dist - COLLISION_RADIUS) / (COLLISION_RADIUS * 1.2f);
-                    separationAccel -= n * 22.0f * proximity;
+                // Shoulder: a weaker push just outside collision distance.
+                if (dist < SHOULDER_RANGE) {
+                    float proximity = 1.0f - (dist - COLLISION_RADIUS) / (SHOULDER_RANGE - COLLISION_RADIUS);
+                    separationAccel -= n * SHOULDER_ACCEL * proximity;
                 }
                 socialForce += n * strength;
                 ++socialNeighbors;
@@ -249,14 +241,7 @@ static void MoveParticles(World& w, float dt, bool combatEnabled) {
 
         // Social force grows with the square root of the neighbour count.
         if (socialNeighbors > 0) socialForce = socialForce / sqrtf((float)socialNeighbors);
-        // Crowd pressure pushes away from the local crowd centre and weakens cohesion.
-        float crowd = std::clamp((crowdNeighbors - (float)CROWD_COMFORT_NEIGHBORS) /
-                                 (CROWD_FULL_PRESSURE_AT - CROWD_COMFORT_NEIGHBORS), 0.0f, 1.0f);
-        Vector2 crowdAccel = {0, 0};
-        if (crowd > 0.0f && crowdWeight > 1.0e-5f)
-            crowdAccel = crowdOffset / crowdWeight * (-CROWD_PRESSURE_ACCEL * crowd);
-        float cohesion = SOCIAL_FORCE_SCALE * (1.0f - CROWD_COHESION_REDUCTION * crowd);
-        Vector2 socialAccel = ClampVector(socialForce * cohesion, MAX_SOCIAL_ACCEL);
+        Vector2 socialAccel = ClampVector(socialForce * SOCIAL_FORCE_SCALE, MAX_SOCIAL_ACCEL);
         separationAccel = ClampVector(separationAccel, 180.0f);
         collisionDeltaV = ClampVector(collisionDeltaV, MAX_COLLISION_DELTA_V);
 
@@ -282,7 +267,7 @@ static void MoveParticles(World& w, float dt, bool combatEnabled) {
         }
 
         Particle p = self;
-        p.velocity += collisionDeltaV + (socialAccel + crowdAccel + separationAccel +
+        p.velocity += collisionDeltaV + (socialAccel + separationAccel +
                                          foodAccel + huntAccel + fleeAccel) * dt;
         p.velocity = ClampVector(p.velocity * damping, MAX_SPEED);
         p.position += p.velocity * dt;
