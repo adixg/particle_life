@@ -41,7 +41,6 @@ constexpr float SHOULDER_RANGE = COLLISION_RADIUS * 2.2f;
 constexpr float SHOULDER_ACCEL = 33.0f;
 constexpr float COLLISION_RESTITUTION = 0.72f;
 constexpr float MAX_COLLISION_DELTA_V = 10.0f;
-constexpr float MAX_SPEED = 95.0f;
 constexpr float DAMPING = 0.60f;
 
 // Attraction between neutral partners (A/C and B/D). Strong values let them
@@ -136,6 +135,7 @@ struct World {
     float time = 0.0f;
     std::vector<Particle> next; // scratch buffers reused every step
     std::vector<int> targets;
+    std::vector<double> spent;
 };
 
 // Returns false if the initial particles and food exceed TOTAL_ENERGY_BUDGET.

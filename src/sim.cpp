@@ -172,11 +172,15 @@ static void MoveParticles(World& w, float dt, bool combatEnabled) {
     const int n = (int)current.size();
     w.next.resize(n);
     w.targets.assign(n, -1);
+    w.spent.resize(n);
 
     const float searchRadius = std::max(INTERACTION_RADIUS,
                                         std::max(PREDATOR_CHASE_RADIUS, PREY_FLEE_RADIUS));
     const float damping = expf(-DAMPING * dt);
 
+    // Each particle is independent: it reads `current` and writes only its own
+    // slots, so the loop is split across CPU threads.
+    #pragma omp parallel for schedule(dynamic, 16)
     for (int i = 0; i < n; ++i) {
         const Particle& self = current[i];
         Vector2 socialForce = {0, 0}, separationAccel = {0, 0}, collisionDeltaV = {0, 0};
@@ -269,17 +273,19 @@ static void MoveParticles(World& w, float dt, bool combatEnabled) {
         Particle p = self;
         p.velocity += collisionDeltaV + (socialAccel + separationAccel +
                                          foodAccel + huntAccel + fleeAccel) * dt;
-        p.velocity = ClampVector(p.velocity * damping, MAX_SPEED);
+        p.velocity = p.velocity * damping;
         p.position += p.velocity * dt;
         BounceAtWalls(p);
 
         float cost = (METABOLIC_RATE + MOVEMENT_COST * LengthSq(p.velocity)) * dt;
         p.energy = std::max(0.0f, p.energy - cost);
-        w.recyclingPool += double(self.energy) - double(p.energy);
+        w.spent[i] = double(self.energy) - double(p.energy); // own slot: no race
         p.attackCooldown = std::max(0.0f, p.attackCooldown - dt);
         p.hitFlash = std::max(0.0f, p.hitFlash - dt);
         w.next[i] = p;
     }
+    // One thread, fixed order, so the total is identical to a serial run.
+    for (int i = 0; i < n; ++i) w.recyclingPool += w.spent[i];
 }
 
 // ---- COMBAT ----
@@ -359,8 +365,8 @@ static void ApplyLifeCycle(World& w, float dt) {
             Vector2 dir = {cosf(angle), sinf(angle)};
             Particle child = p;
             child.position += dir * BIRTH_SPACING;
-            child.velocity = ClampVector(p.velocity + dir * BIRTH_PUSH, MAX_SPEED);
-            p.velocity = ClampVector(p.velocity - dir * BIRTH_PUSH, MAX_SPEED);
+            child.velocity = p.velocity + dir * BIRTH_PUSH;
+            p.velocity -= dir * BIRTH_PUSH;
             BounceAtWalls(child);
             child.energy = CHILD_START_ENERGY;
             child.attackCooldown = GetRandomValue(10, 80) / 100.0f;

@@ -49,7 +49,7 @@ def run(item):
         if hits != 1:
             raise SystemExit(f"{name}: constant {constant} found {hits} times in src/")
     exe = os.path.join(work, "harness")
-    subprocess.run(["g++", "-std=c++17", "-O2", "-w", f"-I{work}",
+    subprocess.run(["g++", "-std=c++17", "-O2", "-w", "-fopenmp", f"-I{work}",
                     f"-DSEED={args.seed}", f"-DDURATION_S={args.duration}",
                     f"-DWINDOW_S={args.window}", HARNESS, os.path.join(work, "sim.cpp"),
                     "-o", exe] + LIBS, check=True)
