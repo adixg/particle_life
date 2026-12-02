@@ -21,11 +21,11 @@ inline float LengthSq(Vector2 v) { return Dot(v, v); }
 constexpr int WIDTH = 1280;
 constexpr int HEIGHT = 720;
 constexpr int NUM_SPECIES = 4;          // A->B->C->D->A: each species hunts the next
-constexpr int INITIAL_PARTICLES = 2000;
+constexpr int INITIAL_PARTICLES = 6000;
 constexpr int MAX_PARTICLES = 10000;    // memory/performance guard, not ecology
 // Particles + food + recycling pool always add up to this, so it sets how
 // many particles the world can support.
-constexpr double TOTAL_ENERGY_BUDGET = 115000.0;
+constexpr double TOTAL_ENERGY_BUDGET = INITIAL_PARTICLES * 57.5; // population settles near budget / 55
 
 // ---- MOVEMENT ----
 constexpr float INTERACTION_RADIUS = 115.0f;
